@@ -1,1 +1,349 @@
-$FILE:scratch/plague/index.html
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Перед вами — вирус</title>
+<style>
+  :root { color-scheme: dark; --bg:#0d1b17; --surface:#12261f; --text:#e8f3ec; --muted:#9db8a8; --border:#24453a; --brand:#5fd3a0; --good:#5fd3a0; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family:-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; }
+  .game-wrap { max-width: 1100px; margin: 0 auto; padding: 1rem; }
+  h1 { font-size: 1.3rem; margin: 0 0 .2rem; }
+  .sub { color:var(--muted); font-size:.9rem; margin:0 0 .8rem; }
+  .topbar { display:flex; flex-wrap:wrap; gap:.6rem; align-items:center; justify-content:space-between; margin-bottom:.6rem; }
+  .stats { display:flex; flex-wrap:wrap; gap:.5rem; }
+  .stat { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:.35rem .65rem; font-size:.85rem; color:var(--muted); }
+  .stat b { display:block; font-size:1.05rem; color:var(--brand); }
+  .row { display:flex; gap:.4rem; flex-wrap:wrap; align-items:center; }
+  button { background:var(--surface); color:var(--text); border:1px solid var(--border); border-radius:9px; padding:.4rem .7rem; cursor:pointer; font:inherit; font-size:.85rem; }
+  button:hover { border-color:var(--brand); }
+  button.primary { background:var(--brand); color:#06251a; border-color:var(--brand); font-weight:700; }
+  button.primary:hover { filter:brightness(1.1); }
+  .speed-btn[aria-pressed="true"] { border-color:var(--brand); color:var(--brand); }
+  .map-box { position:relative; background:#0a1613; border:1px solid var(--border); border-radius:14px; overflow:hidden; }
+  #map { display:block; width:100%; height:auto; }
+  .node { cursor:pointer; }
+  .node circle.dot { stroke:#08110e; stroke-width:1; }
+  .node text { font-size:9px; fill:#cfe6d8; pointer-events:none; }
+  #tooltip { position:absolute; pointer-events:none; background:#0b1a15f2; border:1px solid var(--border); border-radius:8px; padding:.4rem .6rem; font-size:.8rem; display:none; max-width:220px; }
+  .tabs { margin-top:.8rem; }
+  .tabs-row { display:flex; gap:.4rem; margin-bottom:.5rem; }
+  .tabs-row button[aria-selected="true"] { border-color:var(--brand); color:var(--brand); }
+  .mut-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:.6rem; margin-top:.6rem; }
+  .mut { text-align:left; background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:.6rem .7rem; cursor:pointer; color:var(--text); }
+  .mut:hover:not(:disabled) { border-color:var(--brand); }
+  .mut:disabled { opacity:.45; cursor:default; }
+  .mut h4 { margin:.1rem 0 .2rem; font-size:.95rem; }
+  .mut p { margin:0; font-size:.78rem; color:var(--muted); }
+  .mut .cost { float:right; color:var(--brand); font-weight:700; font-size:.85rem; }
+  .mut.owned { border-color:var(--good); background:#153228; }
+  .mut.owned .cost { color:var(--good); }
+  table.simple { width:100%; border-collapse:collapse; font-size:.85rem; }
+  table.simple th, table.simple td { text-align:left; padding:.35rem .5rem; border-bottom:1px solid var(--border); }
+  .table-wrap { overflow-x:auto; }
+  .overlay { position:absolute; inset:0; background:#07120ee6; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:1rem; gap:.6rem; }
+  .overlay h2 { margin:0; }
+  .overlay p { margin:0; max-width:420px; color:var(--muted); }
+  .hidden { display:none !important; }
+  .news { margin-top:.5rem; font-size:.8rem; color:var(--muted); min-height:1.2em; }
+  .chips { display:flex; flex-wrap:wrap; gap:.4rem; justify-content:center; }
+  .chip { border-radius:20px; padding:.3rem .8rem; }
+  .chip[aria-pressed="true"] { border-color:var(--brand); color:var(--brand); background:#153228; }
+</style>
+</head>
+<body>
+<div class="game-wrap">
+  <h1>Перед вами — вирус</h1>
+  <p class="sub">Заражайте мир, покупайте мутации и опередите лекарство.</p>
+
+  <div class="topbar">
+    <div class="stats">
+      <div class="stat">День<b id="s-day">0</b></div>
+      <div class="stat">ДНК<b id="s-dna">0</b></div>
+      <div class="stat">Заражено<b id="s-inf">1</b></div>
+      <div class="stat">Погибло<b id="s-dead">0</b></div>
+      <div class="stat">Лекарство<b id="s-cure">0%</b></div>
+    </div>
+    <div class="row">
+      <button class="speed-btn" data-speed="0" aria-pressed="false">⏸</button>
+      <button class="speed-btn" data-speed="1" aria-pressed="true">1×</button>
+      <button class="speed-btn" data-speed="2" aria-pressed="false">2×</button>
+      <button class="speed-btn" data-speed="4" aria-pressed="false">4×</button>
+      <button id="restart">Заново</button>
+    </div>
+  </div>
+
+  <div class="map-box" id="map-box">
+    <svg id="map" viewBox="0 0 720 380" role="img" aria-label="Карта мира с заражёнными странами"></svg>
+    <div id="tooltip"></div>
+    <div class="overlay" id="overlay">
+      <h2 id="ov-title">Перед вами — вирус</h2>
+      <p id="ov-text">Выберите страну-очаг. Затем заражайте мир, тратя ДНК на мутации, и уничтожьте человечество раньше, чем найдётся лекарство.</p>
+      <div class="chips" id="ov-chips"></div>
+      <button class="primary" id="start-btn">Начать заражение</button>
+    </div>
+  </div>
+  <div class="news" id="news"></div>
+
+  <div class="tabs">
+    <div class="tabs-row" role="tablist">
+      <button data-tab="mut" aria-selected="true">Мутации</button>
+      <button data-tab="countries" aria-selected="false">Страны</button>
+    </div>
+    <div data-panel="mut">
+      <div class="mut-grid" id="mut-grid"></div>
+    </div>
+    <div data-panel="countries" class="hidden">
+      <div class="table-wrap">
+        <table class="simple" id="ctable">
+          <thead><tr><th>Страна</th><th>Заражено</th><th>Погибло</th><th>Границы</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const COUNTRIES = [
+  {id:"us", name:"США", col:1, row:1, pop:330, sea:true, hub:true},
+  {id:"ca", name:"Канада", col:1, row:0, pop:38, sea:true, hub:false},
+  {id:"mx", name:"Мексика", col:1, row:2, pop:128, sea:true, hub:false},
+  {id:"br", name:"Бразилия", col:2, row:3, pop:215, sea:true, hub:true},
+  {id:"ar", name:"Аргентина", col:2, row:4, pop:46, sea:true, hub:false},
+  {id:"uk", name:"Великобритания", col:2, row:1, pop:68, sea:true, hub:true},
+  {id:"fr", name:"Франция", col:3, row:1, pop:68, sea:true, hub:true},
+  {id:"de", name:"Германия", col:3, row:1, pop:84, sea:true, hub:true},
+  {id:"ru", name:"Россия", col:4, row:0, pop:144, sea:true, hub:false},
+  {id:"in", name:"Индия", col:5, row:2, pop:1400, sea:true, hub:true},
+  {id:"cn", name:"Китай", col:5, row:1, pop:1410, sea:true, hub:true},
+  {id:"jp", name:"Япония", col:6, row:1, pop:125, sea:true, hub:true},
+  {id:"au", name:"Австралия", col:6, row:3, pop:26, sea:true, hub:false},
+  {id:"eg", name:"Египет", col:3, row:2, pop:110, sea:true, hub:false},
+  {id:"za", name:"ЮАР", col:3, row:4, pop:60, sea:true, hub:false},
+  {id:"ng", name:"Нигерия", col:3, row:3, pop:220, sea:true, hub:false}
+];
+const MUTATIONS = [
+  {id:"air", name:"Воздушный путь", cost:20, desc:"Вирус передаётся по воздуху, быстрее распространяется между странами."},
+  {id:"water", name:"Через воду", cost:25, desc:"Заражённые водопроводы: резкий рост заражения в стране."},
+  {id:"heat", name:"Теплостойкость", cost:30, desc:"Вирус выживает в жарком климате — быстрее в южных странах."},
+  {id:"cough", name:"Кашель", cost:15, desc:"Симптом — усиливает передачу и пугает соседей (границы закрываются быстрее)."},
+  {id:"fever", name:"Лихорадка", cost:25, desc:"Симптом — рост заражения, но мир начинает искать лекарство."},
+  {id:"lethal", name:"Летальность", cost:35, desc:"Вирус становится смертельным: растут потери, лекарство ищут активнее."},
+  {id:"stealth", name:"Скрытность", cost:30, desc:"Вирус маскируется: лекарство исследуют медленнее."},
+  {id:"cure-res", name:"Устойчивость", cost:40, desc:"Вирус сопротивляется лечению: лекарство почти не продвигается."}
+];
+
+let state = null;
+let running = false;
+let lastT = 0, acc = 0;
+
+function newState() {
+  return {day:0, dna:10, speed:1, playing:false, cure:0, muts:new Set(),
+    countries: COUNTRIES.map(c => ({...c, inf:0, dead:0, closed:false})),
+    originId:null, log:[]};
+}
+
+function fmt(n) {
+  if (n >= 1e6) return (n/1e6).toFixed(1) + " млн";
+  if (n >= 1e3) return (n/1e3).toFixed(0) + " тыс.";
+  return Math.round(n).toString();
+}
+function has(id) { return state.muts.has(id); }
+function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+
+function resetGame() {
+  state = newState();
+  document.getElementById("overlay").classList.remove("hidden");
+  document.getElementById("ov-title").textContent = "Перед вами — вирус";
+  document.getElementById("ov-text").textContent = "Выберите страну-очаг. Затем заражайте мир, тратя ДНК на мутации, и уничтожьте человечество раньше, чем найдётся лекарство.";
+  document.getElementById("ov-chips").innerHTML = COUNTRIES.slice(0,6).map(c =>
+    `<button class="chip" data-origin="${c.id}" aria-pressed="false">${c.name}</button>`).join("");
+  document.querySelectorAll("#ov-chips .chip").forEach(b => {
+    b.onclick = () => {
+      state.originId = b.dataset.origin;
+      document.querySelectorAll("#ov-chips .chip").forEach(x => x.setAttribute("aria-pressed","false"));
+      b.setAttribute("aria-pressed","true");
+    };
+  });
+  const btn = document.getElementById("start-btn");
+  btn.textContent = "Начать заражение";
+  btn.onclick = startGame;
+  render(); updatePanel(); setSpeedButtons();
+}
+
+function startGame() {
+  if (!state.originId) state.originId = "br";
+  const o = state.countries.find(c => c.id === state.originId);
+  o.inf = 1000;
+  state.playing = true;
+  state.dna = 10;
+  state.log.unshift(`День 0: вспышка в стране ${o.name}. Никто не знает, что это.`);
+  document.getElementById("overlay").classList.add("hidden");
+  state.speed = 1; setSpeedButtons();
+  render();
+}
+
+function frame(t) {
+  if (!running) return;
+  const dt = Math.min(0.25, (t - lastT) / 1000); lastT = t;
+  if (state.playing) {
+    acc += dt * state.speed * 0.8;
+    while (acc >= 1 && state.playing) { acc -= 1; stepDay(); }
+  }
+  requestAnimationFrame(frame);
+}
+
+function stepDay() {
+  state.day++;
+  const air = has("air") ? 1.6 : 1, water = has("water") ? 1.5 : 1, heat = has("heat") ? 1.3 : 1,
+        cough = has("cough") ? 1.15 : 1, fever = has("fever") ? 1.35 : 1, lethal = has("lethal") ? 1 : 0;
+  state.countries.forEach(c => {
+    if (c.inf <= 0) return;
+    const warm = ["br","in","ng","eg","za","mx","au"].includes(c.id) ? heat : 1;
+    c.inf = Math.min(c.pop * 1e6, c.inf * (1 + 0.04 * air * water * warm * cough * fever) + 300);
+    if (lethal) c.dead = Math.min(c.pop * 1e6, c.dead + c.inf * (0.004 + (has("fever") ? 0.004 : 0)));
+  });
+  state.countries.filter(c => c.inf > 0).forEach(() => {
+    if (Math.random() < 0.10 * (has("air") ? 1.8 : 1)) {
+      const open = state.countries.filter(d => d.inf <= 0 && !d.closed);
+      if (open.length) {
+        const t = open[Math.floor(Math.random() * open.length)];
+        t.inf = 200 + Math.floor(Math.random() * 800);
+        state.log.unshift(`День ${state.day}: вирус проник в страну ${t.name}.`);
+      }
+    }
+  });
+  const worldPop = COUNTRIES.reduce((s,c) => s + c.pop, 0) * 1e6;
+  const infHumans = state.countries.reduce((s,c) => s + c.inf, 0);
+  const dead = state.countries.reduce((s,c) => s + c.dead, 0);
+  const worldInfShare = (infHumans + dead) / worldPop;
+  if (worldInfShare > 0.02 && Math.random() < 0.05) {
+    const open = state.countries.filter(c => !c.closed && c.inf < c.pop * 1e4);
+    if (open.length) { const t = open[Math.floor(Math.random()*open.length)]; t.closed = true; state.log.unshift(`День ${state.day}: ${t.name} закрыла границы.`); }
+  }
+  state.dna += Math.floor(infHumans / 1e6 * 0.6 + 1);
+  const awareness = Math.min(1, worldInfShare / 0.15);
+  state.cure = clamp(state.cure + (0.0004 + awareness * 0.012) * (has("stealth") ? 0.4 : 1) * (has("cure-res") ? 0.5 : 1), 0, 100);
+  if (state.day % 30 === 0) state.log.push(`День ${state.day}: лекарство готово на ${state.cure.toFixed(1)}%, потери ${fmt(dead)}.`);
+  if (dead >= worldPop * 0.9) { state.playing = false; endGame(true); }
+  else if (state.cure >= 100) { state.playing = false; endGame(false); }
+  render();
+}
+
+function endGame(win) {
+  document.getElementById("overlay").classList.remove("hidden");
+  document.getElementById("ov-title").textContent = win ? "Человечество пало" : "Лекарство найдено";
+  document.getElementById("ov-text").textContent = win
+    ? `Вирус уничтожил ${fmt(state.countries.reduce((s,c)=>s+c.dead,0))} человек к дню ${state.day}. Мир не успел ответить.`
+    : `Учёные создали лекарство к дню ${state.day}. Вирус не смог победить.`;
+  document.getElementById("ov-chips").innerHTML = "";
+  const btn = document.getElementById("start-btn");
+  btn.textContent = "Сыграть ещё раз";
+  btn.onclick = resetGame;
+}
+
+const mapEl = document.getElementById("map");
+const tip = document.getElementById("tooltip");
+const mapBox = document.getElementById("map-box");
+
+function drawMap() {
+  const W = 720, H = 380, cw = W / 7, ch = H / 5;
+  let svg = `<rect x="0" y="0" width="${W}" height="${H}" fill="#0a1613"/>`;
+  for (let gx = 0; gx < 7; gx++) for (let gy = 0; gy < 5; gy++)
+    svg += `<rect x="${gx*cw+6}" y="${gy*ch+6}" width="${cw-12}" height="${ch-12}" rx="14" fill="#0f211b" stroke="#1c3a2f" stroke-width="1"/>`;
+  const pos = {}, used = {};
+  state.countries.forEach(c => {
+    let cx = c.col * cw + cw/2, cy = c.row * ch + ch/2;
+    const key = c.col + "-" + c.row;
+    used[key] = (used[key] || 0) + 1;
+    if (used[key] > 1) { cx += (used[key] === 2 ? 34 : -34); cy += (used[key] === 2 ? -22 : 22); }
+    pos[c.id] = {x:cx, y:cy};
+    const pct = Math.min(1, c.inf / (c.pop * 1e6));
+    const r = 6 + Math.sqrt(pct) * 16;
+    const fill = c.inf > 0 ? `rgba(220,60,60,${0.35 + pct*0.65})` : "#2b5a48";
+    svg += `<g class="node" data-id="${c.id}">
+      <circle class="dot" cx="${cx}" cy="${cy}" r="${r}" fill="${fill}"/>
+      <text x="${cx}" y="${cy + r + 11}" text-anchor="middle">${c.name}</text>
+    </g>`;
+  });
+  state.countries.forEach(c => {
+    if (!c.sea) return;
+    state.countries.forEach(d => {
+      if (d.id <= c.id || !d.sea) return;
+      if (Math.abs(c.col - d.col) + Math.abs(c.row - d.row) === 1)
+        svg += `<line x1="${pos[c.id].x}" y1="${pos[c.id].y}" x2="${pos[d.id].x}" y2="${pos[d.id].y}" stroke="#2c5a48" stroke-width="1" stroke-dasharray="3 4" opacity="0.6"/>`;
+    });
+  });
+  mapEl.innerHTML = svg;
+  mapEl.querySelectorAll(".node").forEach(n => {
+    const c = state.countries.find(x => x.id === n.dataset.id);
+    n.addEventListener("mousemove", e => showTip(e, c));
+    n.addEventListener("mouseleave", () => tip.style.display = "none");
+    n.addEventListener("touchstart", e => { showTip(e.touches[0], c); e.preventDefault(); }, {passive:false});
+    n.addEventListener("touchend", () => setTimeout(() => tip.style.display = "none", 1800));
+  });
+}
+function showTip(e, c) {
+  const rect = mapBox.getBoundingClientRect();
+  tip.style.display = "block";
+  tip.style.left = Math.min(rect.width - 230, e.clientX - rect.left + 12) + "px";
+  tip.style.top = (e.clientY - rect.top + 12) + "px";
+  tip.innerHTML = `<b>${c.name}</b><br>Население: ${c.pop} млн<br>Заражено: ${(c.inf/(c.pop*1e6)*100).toFixed(1)}%<br>Погибло: ${fmt(c.dead)}${c.closed ? "<br>🚫 Границы закрыты" : ""}`;
+}
+
+function render() {
+  document.getElementById("s-day").textContent = state.day;
+  document.getElementById("s-dna").textContent = state.dna;
+  document.getElementById("s-inf").textContent = fmt(state.countries.reduce((s,c) => s + c.inf, 0));
+  document.getElementById("s-dead").textContent = fmt(state.countries.reduce((s,c) => s + c.dead, 0));
+  document.getElementById("s-cure").textContent = state.cure.toFixed(1) + "%";
+  document.getElementById("news").textContent = state.log[0] || "";
+  drawMap();
+}
+
+function updatePanel() {
+  const grid = document.getElementById("mut-grid");
+  grid.innerHTML = MUTATIONS.map(m => {
+    const owned = state.muts.has(m.id);
+    return `<button class="mut ${owned ? "owned" : ""}" data-mut="${m.id}" ${owned ? "disabled" : ""}>
+      <span class="cost">${owned ? "✔" : m.cost + " ДНК"}</span>
+      <h4>${m.name}</h4><p>${m.desc}</p></button>`;
+  }).join("");
+  grid.querySelectorAll(".mut").forEach(b => b.onclick = () => buy(b.dataset.mut));
+  document.querySelector("#ctable tbody").innerHTML = state.countries.map(c => `<tr>
+    <td>${c.name}</td>
+    <td>${(c.inf/(c.pop*1e6)*100).toFixed(1)}%</td>
+    <td>${fmt(c.dead)}</td>
+    <td>${c.closed ? "🚫 закрыты" : "открыты"}</td></tr>`).join("");
+}
+function buy(id) {
+  if (!state.playing) return;
+  const m = MUTATIONS.find(x => x.id === id);
+  if (!m || state.muts.has(id) || state.dna < m.cost) return;
+  state.dna -= m.cost;
+  state.muts.add(id);
+  state.log.unshift(`День ${state.day}: вирус приобрёл мутацию «${m.name}».`);
+  render(); updatePanel();
+}
+
+document.querySelectorAll(".speed-btn").forEach(b => b.onclick = () => {
+  state.speed = +b.dataset.speed; setSpeedButtons();
+});
+function setSpeedButtons() {
+  document.querySelectorAll(".speed-btn").forEach(b =>
+    b.setAttribute("aria-pressed", b.dataset.speed == state.speed ? "true" : "false"));
+}
+document.getElementById("restart").onclick = resetGame;
+
+document.querySelectorAll(".tabs-row button").forEach(btn => btn.onclick = () => {
+  document.querySelectorAll(".tabs-row button").forEach(b => b.setAttribute("aria-selected", b === btn ? "true" : "false"));
+  document.querySelectorAll("[data-panel]").forEach(p => p.classList.toggle("hidden", p.dataset.panel !== btn.dataset.tab));
+});
+
+resetGame();
+running = true; lastT = performance.now(); requestAnimationFrame(frame);
+</script>
+</body>
+</html>
